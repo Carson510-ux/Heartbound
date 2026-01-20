@@ -1,0 +1,1542 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HEARTBOUND — An Undertale‑inspired Micro RPG</title>
+
+  <!-- Fonts: display pixel + readable UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg: #050507;
+      --bg2:#090913;
+      --ink:#eaeaf2;
+      --muted:#b7b7c9;
+
+      --frame:#f6f6ff;
+      --frameDim: rgba(246,246,255,.16);
+      --frameGlow: rgba(255,255,255,.18);
+
+      --hot:#ff355d; /* heart */
+      --warn:#ffd34a;
+      --good:#4dff9a;
+      --blue:#40c9ff;
+      --purple:#a88bff;
+
+      --shadow: 0 16px 60px rgba(0,0,0,.58);
+      --soft: 0 10px 30px rgba(0,0,0,.35);
+      --crisp: 0 0 0 2px rgba(255,255,255,.12);
+      --radius: 18px;
+    }
+
+    /* Base */
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      background:
+        radial-gradient(1200px 900px at 15% 12%, rgba(168,139,255,.14), transparent 60%),
+        radial-gradient(900px 700px at 80% 30%, rgba(64,201,255,.12), transparent 55%),
+        radial-gradient(1000px 800px at 35% 85%, rgba(255,53,93,.10), transparent 60%),
+        linear-gradient(180deg, var(--bg), var(--bg2));
+      color:var(--ink);
+      font-family: "Space Grotesk", system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", sans-serif;
+      overflow-x:hidden;
+    }
+
+    /* Subtle grain without external images */
+    body::before{
+      content:"";
+      position:fixed; inset:0;
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,.02), rgba(255,255,255,.02) 1px, transparent 1px, transparent 3px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,.015), rgba(255,255,255,.015) 1px, transparent 1px, transparent 4px);
+      mix-blend-mode: overlay;
+      opacity:.35;
+      pointer-events:none;
+      z-index:0;
+    }
+
+    /* Layout */
+    .wrap{
+      position:relative;
+      z-index:1;
+      min-height:100%;
+      display:grid;
+      grid-template-columns: 1.1fr minmax(320px, 560px) 0.9fr;
+      gap: clamp(14px, 2vw, 26px);
+      padding: clamp(14px, 2.8vw, 36px);
+      align-items:start;
+    }
+
+    header{
+      grid-column: 1 / -1;
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:16px;
+      margin-top: 6px;
+    }
+
+    .brand{
+      display:flex; flex-direction:column; gap:10px;
+      max-width: 860px;
+    }
+    .brand h1{
+      font-family:"Press Start 2P", ui-monospace, monospace;
+      font-size: clamp(18px, 2.2vw, 26px);
+      line-height:1.25;
+      letter-spacing: .06em;
+      margin:0;
+      text-transform:uppercase;
+    }
+    .brand p{
+      margin:0;
+      color: var(--muted);
+      max-width: 78ch;
+      font-size: clamp(14px, 1.2vw, 16px);
+    }
+
+    .pillrow{
+      display:flex; flex-wrap:wrap; gap:10px;
+      justify-content:flex-end;
+    }
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: var(--soft);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 13px;
+      user-select:none;
+    }
+    .dot{
+      width:10px;height:10px;border-radius:999px;
+      background: var(--good);
+      box-shadow: 0 0 0 3px rgba(77,255,154,.16), 0 0 22px rgba(77,255,154,.22);
+    }
+
+    /* Side panels */
+    aside{
+      position: sticky;
+      top: clamp(10px, 2.8vw, 24px);
+      align-self:start;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+      min-height: 0;
+    }
+
+    .panel{
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      overflow:hidden;
+    }
+    .panel .hd{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding: 14px 14px 12px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+    }
+    .panel .hd h2{
+      margin:0;
+      font-size: 14px;
+      letter-spacing:.04em;
+      text-transform:uppercase;
+      color: rgba(255,255,255,.92);
+      font-weight: 700;
+    }
+    .panel .bd{
+      padding: 14px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .kbd{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+      margin-top: 10px;
+    }
+    .k{
+      display:flex;
+      gap:10px;
+      align-items:flex-start;
+      padding: 10px 10px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 14px;
+      background: rgba(0,0,0,.20);
+    }
+    .keycap{
+      font-family:"Press Start 2P", ui-monospace, monospace;
+      font-size: 10px;
+      padding: 10px 9px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.05);
+      color: rgba(255,255,255,.9);
+      min-width: 44px;
+      text-align:center;
+      box-shadow: inset 0 -2px 0 rgba(255,255,255,.06);
+    }
+    .k strong{ color: rgba(255,255,255,.92); font-weight: 700; display:block; }
+    .k span{ font-size: 12px; color: var(--muted); display:block; margin-top:2px; }
+
+    /* Main "game" */
+    main{
+      min-height: 0;
+    }
+
+    .stage{
+      border-radius: calc(var(--radius) + 6px);
+      padding: clamp(12px, 2vw, 18px);
+      border: 1px solid rgba(255,255,255,.14);
+      background:
+        radial-gradient(900px 600px at 30% 10%, rgba(255,255,255,.06), transparent 60%),
+        radial-gradient(700px 500px at 80% 85%, rgba(255,53,93,.10), transparent 60%),
+        rgba(0,0,0,.18);
+      box-shadow: var(--shadow);
+      position:relative;
+      overflow:hidden;
+    }
+
+    /* Pixel frame (Undertale-ish) */
+    .frame{
+      border-radius: 18px;
+      padding: 14px;
+      background: rgba(0,0,0,.45);
+      border: 2px solid rgba(255,255,255,.18);
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06);
+    }
+
+    .topline{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom: 10px;
+    }
+
+    .npc{
+      display:flex; flex-direction:column; gap:4px;
+    }
+    .npc .name{
+      font-family:"Press Start 2P", ui-monospace, monospace;
+      font-size: 12px;
+      letter-spacing: .06em;
+      text-transform:uppercase;
+      margin:0;
+    }
+    .npc .desc{
+      margin:0;
+      color: var(--muted);
+      font-size: 13px;
+      max-width: 40ch;
+    }
+
+    .status{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      align-items:flex-end;
+      min-width: 190px;
+    }
+    .hp{
+      width:100%;
+      display:grid;
+      grid-template-columns: auto 1fr auto;
+      gap:10px;
+      align-items:center;
+      font-size: 13px;
+      color: rgba(255,255,255,.88);
+    }
+    .hp .label{
+      font-family:"Press Start 2P", ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing:.08em;
+      opacity:.95;
+    }
+    .bar{
+      height: 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.06);
+      overflow:hidden;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.35);
+    }
+    .fill{
+      height:100%;
+      width:100%;
+      background: linear-gradient(90deg, rgba(77,255,154,.95), rgba(255,211,74,.95) 55%, rgba(255,53,93,.95));
+      border-radius: 999px;
+      transform-origin:left;
+      transform: scaleX(1);
+      transition: transform 200ms ease;
+      filter: drop-shadow(0 6px 12px rgba(255,53,93,.12));
+    }
+    .hpnum{
+      font-variant-numeric: tabular-nums;
+      color: rgba(255,255,255,.9);
+      font-weight: 600;
+    }
+
+    .mode{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    .tag{
+      padding: 6px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-size: 12px;
+      color: rgba(255,255,255,.85);
+      user-select:none;
+    }
+    .tag b{ color: var(--ink); }
+    .tag .c{
+      display:inline-block; width:10px; height:10px; border-radius:999px; margin-right:8px;
+      background: var(--blue);
+      vertical-align: -1px;
+      box-shadow: 0 0 0 3px rgba(64,201,255,.16);
+    }
+
+    /* Arena */
+    .arenaWrap{
+      margin-top: 10px;
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .arena{
+      position:relative;
+      width:100%;
+      aspect-ratio: 16/10;
+      border-radius: 16px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03)),
+        radial-gradient(800px 500px at 35% 30%, rgba(64,201,255,.10), transparent 58%),
+        rgba(0,0,0,.55);
+      border: 2px solid rgba(255,255,255,.18);
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,.55);
+      overflow:hidden;
+      image-rendering: pixelated;
+    }
+
+    .arena::before{
+      content:"";
+      position:absolute; inset:0;
+      background:
+        radial-gradient(12px 12px at 20% 30%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(10px 10px at 70% 60%, rgba(255,255,255,.06), transparent 65%),
+        radial-gradient(8px 8px at 45% 80%, rgba(255,255,255,.05), transparent 60%);
+      opacity:.6;
+      pointer-events:none;
+    }
+
+    canvas{
+      width:100%;
+      height:100%;
+      display:block;
+    }
+
+    /* Dialogue + actions */
+    .console{
+      border-radius: 16px;
+      border: 2px solid rgba(255,255,255,.18);
+      background: rgba(0,0,0,.55);
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,.55);
+      overflow:hidden;
+    }
+    .dialogue{
+      padding: 14px 14px 12px;
+      min-height: 98px;
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+      border-bottom: 1px solid rgba(255,255,255,.12);
+    }
+    .aster{
+      font-family:"Press Start 2P", ui-monospace, monospace;
+      font-size: 14px;
+      color: rgba(255,255,255,.92);
+      line-height: 1.6;
+      margin-top: 2px;
+    }
+    .text{
+      color: rgba(255,255,255,.92);
+      font-size: 14px;
+      line-height: 1.55;
+      flex:1;
+    }
+    .text .muted{ color: var(--muted); }
+
+    .actions{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding: 12px;
+    }
+
+    .btn{
+      appearance:none;
+      border:none;
+      border-radius: 14px;
+      padding: 12px 12px;
+      cursor:pointer;
+      text-align:left;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 10px 22px rgba(0,0,0,.32);
+      color: rgba(255,255,255,.92);
+      transition: transform 120ms ease, background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+      position:relative;
+      overflow:hidden;
+    }
+    .btn:focus-visible{
+      outline: 2px solid rgba(255,255,255,.7);
+      outline-offset: 3px;
+    }
+    .btn:hover{
+      transform: translateY(-1px);
+      border-color: rgba(255,255,255,.22);
+      background: rgba(255,255,255,.085);
+      box-shadow: 0 14px 30px rgba(0,0,0,.42);
+    }
+    .btn:active{
+      transform: translateY(0px) scale(.99);
+      background: rgba(255,255,255,.07);
+    }
+    .btn .t{
+      font-family:"Press Start 2P", ui-monospace, monospace;
+      font-size: 11px;
+      letter-spacing:.06em;
+      text-transform:uppercase;
+      margin:0 0 6px 0;
+    }
+    .btn .s{
+      margin:0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height:1.35;
+    }
+
+    .btn[data-kind="fight"]::after,
+    .btn[data-kind="act"]::after,
+    .btn[data-kind="item"]::after,
+    .btn[data-kind="mercy"]::after{
+      content:"";
+      position:absolute; inset:-2px;
+      background: radial-gradient(260px 120px at 20% 0%, rgba(255,255,255,.10), transparent 50%),
+                  radial-gradient(240px 140px at 100% 100%, rgba(255,53,93,.10), transparent 55%);
+      opacity:.9;
+      pointer-events:none;
+      mix-blend-mode: screen;
+    }
+    .btn[data-kind="fight"]{ border-color: rgba(255,53,93,.25); }
+    .btn[data-kind="act"]{ border-color: rgba(64,201,255,.25); }
+    .btn[data-kind="item"]{ border-color: rgba(255,211,74,.25); }
+    .btn[data-kind="mercy"]{ border-color: rgba(77,255,154,.25); }
+
+    /* Right panel cards */
+    .statgrid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .mini{
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.22);
+    }
+    .mini .k{
+      font-family:"Press Start 2P", ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      color: rgba(255,255,255,.85);
+      margin:0 0 6px 0;
+    }
+    .mini .v{
+      margin:0;
+      font-variant-numeric: tabular-nums;
+      font-size: 18px;
+      color: rgba(255,255,255,.95);
+      font-weight: 650;
+    }
+    .log{
+      max-height: 220px;
+      overflow:auto;
+      padding-right:6px;
+    }
+    .log ul{
+      margin:0;
+      padding:0;
+      list-style:none;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .log li{
+      padding: 10px 10px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      color: rgba(255,255,255,.88);
+      line-height:1.4;
+      font-size: 13px;
+    }
+    .log li small{
+      display:block;
+      color: var(--muted);
+      margin-top:6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    footer{
+      grid-column: 1 / -1;
+      color: rgba(255,255,255,.55);
+      font-size: 12px;
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      padding: 4px 2px 0;
+    }
+    footer a{ color: rgba(255,255,255,.75); text-decoration:none; border-bottom:1px dashed rgba(255,255,255,.25);}
+    footer a:hover{ color: rgba(255,255,255,.92); border-bottom-color: rgba(255,255,255,.55);}
+
+    /* Reveal animation */
+    @keyframes rise{
+      from{ opacity:0; transform: translateY(10px); filter: blur(2px); }
+      to{ opacity:1; transform: translateY(0); filter: blur(0); }
+    }
+    [data-reveal]{
+      opacity:0;
+      animation: rise 700ms cubic-bezier(.2,.8,.2,1) forwards;
+    }
+    [data-reveal="1"]{ animation-delay: 60ms; }
+    [data-reveal="2"]{ animation-delay: 140ms; }
+    [data-reveal="3"]{ animation-delay: 220ms; }
+    [data-reveal="4"]{ animation-delay: 300ms; }
+
+    /* Responsive */
+    @media (max-width: 980px){
+      .wrap{
+        grid-template-columns: 1fr;
+      }
+      aside{ position:relative; top:auto; }
+      .pillrow{ justify-content:flex-start; }
+    }
+    @media (max-width: 520px){
+      .actions{ grid-template-columns: 1fr 1fr; }
+      .status{ min-width: unset; width: 100%; align-items:flex-start; }
+      .topline{ flex-direction:column; }
+      .hp{ grid-template-columns: auto 1fr; }
+      .hpnum{ grid-column: 1 / -1; opacity:.85; }
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce){
+      *{ animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand" data-reveal="1">
+        <h1>HEARTBOUND</h1>
+        <p>An Undertale‑style battle microgame: dodge patterns, choose actions, and see if you can end the encounter without violence.</p>
+      </div>
+
+      <div class="pillrow" data-reveal="2" aria-label="Status">
+        <div class="pill" title="Game state">
+          <span class="dot" id="stateDot" aria-hidden="true"></span>
+          <span id="stateText">In Encounter</span>
+        </div>
+        <div class="pill" title="Tip">
+          <span style="width:10px;height:10px;border-radius:999px;background:var(--warn);box-shadow:0 0 0 3px rgba(255,211,74,.18);" aria-hidden="true"></span>
+          <span>Arrow keys / WASD to move</span>
+        </div>
+      </div>
+    </header>
+
+    <aside aria-label="How to play" data-reveal="3">
+      <section class="panel">
+        <div class="hd">
+          <h2>How it works</h2>
+          <span class="tag"><span class="c" style="background:var(--purple); box-shadow:0 0 0 3px rgba(168,139,255,.16)"></span><b>Turn</b> based</span>
+        </div>
+        <div class="bd">
+          Survive enemy turns by keeping your <span style="color:var(--hot); font-weight:700;">SOUL</span> inside the arena.
+          On your turn, choose:
+          <ul style="margin:10px 0 0 18px; padding:0; color:var(--muted);">
+            <li><b style="color:rgba(255,255,255,.9)">FIGHT</b> — risky, ends it faster.</li>
+            <li><b style="color:rgba(255,255,255,.9)">ACT</b> — learn patterns, reduce hostility.</li>
+            <li><b style="color:rgba(255,255,255,.9)">ITEM</b> — heal once you find one.</li>
+            <li><b style="color:rgba(255,255,255,.9)">MERCY</b> — spare if they calm down.</li>
+          </ul>
+
+          <div class="kbd" aria-label="Controls">
+            <div class="k">
+              <div class="keycap">WASD</div>
+              <div><strong>Move</strong><span>Dodge attacks</span></div>
+            </div>
+            <div class="k">
+              <div class="keycap">Shift</div>
+              <div><strong>Focus</strong><span>Slow movement</span></div>
+            </div>
+            <div class="k">
+              <div class="keycap">Enter</div>
+              <div><strong>Confirm</strong><span>Continue text</span></div>
+            </div>
+            <div class="k">
+              <div class="keycap">R</div>
+              <div><strong>Reset</strong><span>Restart run</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="hd">
+          <h2>Difficulty knobs</h2>
+          <span class="tag"><span class="c" style="background:var(--blue)"></span><b>Live</b></span>
+        </div>
+        <div class="bd">
+          <label style="display:flex; gap:12px; align-items:center; margin-bottom:10px;">
+            <span style="min-width:100px;color:rgba(255,255,255,.86);font-weight:650;">Intensity</span>
+            <input id="intensity" type="range" min="0.7" max="1.6" step="0.05" value="1.0" style="width:100%">
+          </label>
+          <label style="display:flex; gap:12px; align-items:center;">
+            <span style="min-width:100px;color:rgba(255,255,255,.86);font-weight:650;">Volume</span>
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="0.35" style="width:100%">
+          </label>
+          <p style="margin:10px 0 0; font-size:12px;">
+            No external audio files: the soundtrack is synthesized (tiny oscillator beeps).
+          </p>
+        </div>
+      </section>
+    </aside>
+
+    <main data-reveal="4">
+      <section class="stage" aria-label="Battle stage">
+        <div class="frame">
+          <div class="topline">
+            <div class="npc">
+              <p class="name" id="enemyName">THE CURATOR</p>
+              <p class="desc" id="enemyDesc">A polite archivist of forgotten feelings. Smiles like a locked drawer.</p>
+            </div>
+
+            <div class="status" aria-label="Player status">
+              <div class="hp">
+                <span class="label">HP</span>
+                <div class="bar" aria-hidden="true"><div class="fill" id="hpFill"></div></div>
+                <span class="hpnum" id="hpText">20 / 20</span>
+              </div>
+              <div class="mode" aria-label="Encounter stats">
+                <span class="tag"><span class="c" style="background:var(--hot); box-shadow:0 0 0 3px rgba(255,53,93,.14)"></span>SOUL: <b id="soulMode">RED</b></span>
+                <span class="tag"><span class="c" style="background:var(--warn); box-shadow:0 0 0 3px rgba(255,211,74,.14)"></span>Mood: <b id="enemyMood">WARY</b></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="arenaWrap">
+            <div class="arena" role="application" aria-label="Dodge arena">
+              <canvas id="game" width="960" height="600"></canvas>
+            </div>
+
+            <div class="console" aria-label="Battle console">
+              <div class="dialogue" aria-live="polite">
+                <div class="aster" aria-hidden="true">*</div>
+                <div class="text" id="dialogueText">
+                  You step closer. The air tastes like paper and thunder.<br>
+                  <span class="muted">Choose an action.</span>
+                </div>
+              </div>
+
+              <div class="actions" role="group" aria-label="Actions">
+                <button class="btn" data-kind="fight" id="btnFight">
+                  <p class="t">FIGHT</p>
+                  <p class="s">Strike. Fast, loud, final.</p>
+                </button>
+                <button class="btn" data-kind="act" id="btnAct">
+                  <p class="t">ACT</p>
+                  <p class="s">Speak. Observe. Unknot.</p>
+                </button>
+                <button class="btn" data-kind="item" id="btnItem">
+                  <p class="t">ITEM</p>
+                  <p class="s">Use what you have.</p>
+                </button>
+                <button class="btn" data-kind="mercy" id="btnMercy">
+                  <p class="t">MERCY</p>
+                  <p class="s">Spare if possible.</p>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside aria-label="Run info">
+      <section class="panel">
+        <div class="hd">
+          <h2>Run</h2>
+          <span class="tag"><span class="c" style="background:var(--good)"></span><b id="runState">Stable</b></span>
+        </div>
+        <div class="bd">
+          <div class="statgrid" aria-label="Stats">
+            <div class="mini">
+              <p class="k">Turn</p>
+              <p class="v" id="turnNum">1</p>
+            </div>
+            <div class="mini">
+              <p class="k">Calm</p>
+              <p class="v" id="calmNum">0%</p>
+            </div>
+            <div class="mini">
+              <p class="k">Items</p>
+              <p class="v" id="itemNum">0</p>
+            </div>
+            <div class="mini">
+              <p class="k">Hits Taken</p>
+              <p class="v" id="hitsNum">0</p>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;" class="mini">
+            <p class="k">Encounter Log</p>
+            <div class="log" id="log" aria-label="Event log">
+              <ul id="logList"></ul>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
+            <button class="btn" id="btnNext" style="flex:1; min-width: 180px;">
+              <p class="t">NEXT</p>
+              <p class="s">Continue / confirm text</p>
+            </button>
+            <button class="btn" id="btnReset" style="flex:1; min-width: 180px; border-color: rgba(255,255,255,.18);">
+              <p class="t">RESET</p>
+              <p class="s">Restart the encounter</p>
+            </button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <footer>
+      <div>Undertale-inspired UI feel. Original code/art (CSS + canvas). No external images.</div>
+      <div><a href="#" id="helpLink">What is this?</a></div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (s, r=document) => r.querySelector(s);
+
+      // UI refs
+      const canvas = $('#game');
+      const ctx = canvas.getContext('2d', { alpha: true });
+
+      const hpFill = $('#hpFill');
+      const hpText = $('#hpText');
+      const dialogueText = $('#dialogueText');
+      const turnNum = $('#turnNum');
+      const calmNum = $('#calmNum');
+      const itemNum = $('#itemNum');
+      const hitsNum = $('#hitsNum');
+      const enemyMood = $('#enemyMood');
+      const runState = $('#runState');
+      const stateText = $('#stateText');
+      const stateDot = $('#stateDot');
+
+      const btnFight = $('#btnFight');
+      const btnAct = $('#btnAct');
+      const btnItem = $('#btnItem');
+      const btnMercy = $('#btnMercy');
+      const btnNext = $('#btnNext');
+      const btnReset = $('#btnReset');
+      const helpLink = $('#helpLink');
+
+      const intensitySlider = $('#intensity');
+      const volumeSlider = $('#volume');
+
+      // HiDPI handling
+      function fitCanvas(){
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(320, Math.floor(rect.width));
+        const h = Math.max(220, Math.floor(rect.height));
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+      }
+      const ro = new ResizeObserver(() => fitCanvas());
+      ro.observe(canvas);
+
+      // Synth audio (no external files)
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      let ac = null;
+      let master = null;
+
+      function ensureAudio(){
+        if (!ac){
+          ac = new AudioCtx();
+          master = ac.createGain();
+          master.gain.value = parseFloat(volumeSlider.value);
+          master.connect(ac.destination);
+        }
+        if (ac.state === 'suspended') ac.resume();
+      }
+
+      function beep({freq=440, dur=0.07, type='square', gain=0.05, slide=0} = {}){
+        if (!ac || !master) return;
+        const t = ac.currentTime;
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, t);
+        if (slide !== 0) o.frequency.exponentialRampToValueAtTime(Math.max(50, freq + slide), t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g);
+        g.connect(master);
+        o.start(t);
+        o.stop(t + dur + 0.02);
+      }
+
+      // Game state
+      const S = {
+        phase: 'PLAYER', // PLAYER, ENEMY, TEXT, WON, LOST
+        turn: 1,
+        hp: 20,
+        maxHp: 20,
+        hits: 0,
+        calm: 0, // 0..100
+        items: 0,
+        intensity: parseFloat(intensitySlider.value),
+        lastTime: performance.now(),
+        t: 0,
+
+        // Arena
+        arenaPad: 18,
+        heart: { x: 0, y: 0, r: 10, vx: 0, vy: 0, speed: 220 },
+
+        bullets: [],
+        sparks: [],
+        shake: 0,
+
+        // Pattern control
+        enemyTimer: 0,
+        enemyDuration: 5200,
+        pattern: 0,
+        invuln: 0,
+
+        // Dialogue flow
+        queue: [],
+        awaitingConfirm: false,
+      };
+
+      function logEvent(msg){
+        const ul = $('#logList');
+        const li = document.createElement('li');
+        const time = new Date();
+        const stamp = `${String(time.getHours()).padStart(2,'0')}:${String(time.getMinutes()).padStart(2,'0')}:${String(time.getSeconds()).padStart(2,'0')}`;
+        li.innerHTML = `${escapeHtml(msg)}<small>${stamp}</small>`;
+        ul.prepend(li);
+        // limit
+        while (ul.children.length > 14) ul.removeChild(ul.lastChild);
+      }
+
+      function escapeHtml(s){
+        return String(s).replace(/[&<>"']/g, (c) => ({
+          '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+        }[c]));
+      }
+
+      function setDialogue(html, autoQueue=false){
+        dialogueText.innerHTML = html;
+        if (!autoQueue) S.awaitingConfirm = true;
+      }
+
+      function setPhase(p){
+        S.phase = p;
+        const map = {
+          PLAYER: ['In Encounter', 'var(--good)'],
+          ENEMY: ['Enemy Turn', 'var(--warn)'],
+          TEXT: ['Reading', 'var(--blue)'],
+          WON: ['Resolved', 'var(--good)'],
+          LOST: ['Fallen', 'var(--hot)'],
+        };
+        const [txt, col] = map[p] || ['In Encounter','var(--good)'];
+        stateText.textContent = txt;
+        stateDot.style.background = `rgb(0,0,0)`;
+        stateDot.style.background = `var(${col.replace('var(','').replace(')','')})`;
+        stateDot.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${col} 18%, transparent), 0 0 22px color-mix(in srgb, ${col} 24%, transparent)`;
+      }
+
+      function updateUI(){
+        const hpRatio = Math.max(0, Math.min(1, S.hp / S.maxHp));
+        hpFill.style.transform = `scaleX(${hpRatio})`;
+        hpText.textContent = `${S.hp} / ${S.maxHp}`;
+        turnNum.textContent = String(S.turn);
+        calmNum.textContent = `${Math.round(S.calm)}%`;
+        itemNum.textContent = String(S.items);
+        hitsNum.textContent = String(S.hits);
+
+        // Mood label
+        let mood = 'WARY';
+        if (S.calm >= 70) mood = 'SOFTENED';
+        if (S.calm >= 90) mood = 'READY';
+        enemyMood.textContent = mood;
+
+        // Run label
+        runState.textContent = S.hp <= 6 ? 'Critical' : (S.hp <= 12 ? 'Shaken' : 'Stable');
+      }
+
+      // Geometry helpers
+      function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+      function lerp(a,b,t){ return a + (b-a)*t; }
+      function rand(a,b){ return a + Math.random()*(b-a); }
+
+      function arenaRect(){
+        // canvas logical size in CSS pixels (ctx is transformed)
+        const w = canvas.getBoundingClientRect().width;
+        const h = canvas.getBoundingClientRect().height;
+        const pad = S.arenaPad;
+        return { x: pad, y: pad, w: w - pad*2, h: h - pad*2 };
+      }
+
+      // Bullet types
+      function spawnBullet(b){
+        S.bullets.push(b);
+      }
+
+      function spawnSpark(x,y,col='rgba(255,53,93,.9)'){
+        for(let i=0;i<10;i++){
+          S.sparks.push({
+            x, y,
+            vx: rand(-180,180),
+            vy: rand(-200,120),
+            life: rand(0.18,0.35),
+            t: 0,
+            col
+          });
+        }
+      }
+
+      // Patterns (Undertale-ish: simple but readable)
+      function startEnemyTurn(){
+        setPhase('ENEMY');
+        S.enemyTimer = 0;
+        S.enemyDuration = 5200 / S.intensity;
+        S.pattern = (S.turn - 1) % 3;
+        S.bullets.length = 0;
+        setDialogue(`The Curator adjusts their gloves. <span class="muted">Something sharp enters the air.</span>`, true);
+        S.awaitingConfirm = false;
+        beep({freq: 220, dur: 0.06, type:'square', gain: 0.035});
+        beep({freq: 330, dur: 0.06, type:'square', gain: 0.030});
+      }
+
+      function endEnemyTurn(){
+        setPhase('PLAYER');
+        S.bullets.length = 0;
+        S.turn += 1;
+        setDialogue(`Your turn. <span class="muted">Choose carefully.</span>`);
+        logEvent(`Turn ${S.turn}: You regained control.`);
+      }
+
+      function canSpare(){
+        return S.calm >= 90;
+      }
+
+      // Actions
+      const actLines = [
+        `You <b>compliment</b> the archive. The Curator pauses, surprised.`,
+        `You <b>ask about the drawers</b>. The Curator answers without blinking.`,
+        `You <b>breathe</b> like you mean it. The room listens.`,
+        `You <b>name your fear</b>. It shrinks, just a little.`,
+      ];
+
+      function doFight(){
+        if (S.phase !== 'PLAYER') return;
+        ensureAudio();
+        const dmg = Math.round(rand(4,7));
+        // Fighting lowers calm (worsens)
+        S.calm = clamp(S.calm - rand(6,10), 0, 100);
+        setPhase('TEXT');
+        setDialogue(`You strike. The sound is a stapler in a cathedral.<br><span class="muted">Damage dealt: ${dmg}. They look… offended.</span>`);
+        logEvent(`You FIGHT. Damage ${dmg}. Calm decreased.`);
+        beep({freq: 740, dur: 0.05, type:'square', gain: 0.05});
+        beep({freq: 520, dur: 0.07, type:'square', gain: 0.04, slide: -120});
+        // Make them more aggressive next turn
+        S.intensity = clamp(S.intensity + 0.05, 0.7, 1.8);
+        intensitySlider.value = String(S.intensity);
+        queueNextEnemy();
+      }
+
+      function doAct(){
+        if (S.phase !== 'PLAYER') return;
+        ensureAudio();
+        const line = actLines[(S.turn + Math.floor(Math.random()*999)) % actLines.length];
+        const gain = rand(10, 18);
+        S.calm = clamp(S.calm + gain, 0, 100);
+
+        // Chance to find an item when acting
+        const found = (Math.random() < 0.22 && S.items < 2);
+        if (found) S.items += 1;
+
+        setPhase('TEXT');
+        setDialogue(`${line}<br><span class="muted">Calm +${Math.round(gain)}${found ? ' • You found a <b>Quiet Candy</b>.' : ''}</span>`);
+        logEvent(`You ACT. Calm +${Math.round(gain)}${found ? '. Found Quiet Candy.' : '.'}`);
+        beep({freq: 392, dur: 0.06, type:'square', gain: 0.04});
+        beep({freq: 523.25, dur: 0.06, type:'square', gain: 0.03});
+        // Acting can slightly reduce intensity
+        S.intensity = clamp(S.intensity - 0.03, 0.7, 1.8);
+        intensitySlider.value = String(S.intensity);
+        queueNextEnemy();
+      }
+
+      function doItem(){
+        if (S.phase !== 'PLAYER') return;
+        ensureAudio();
+        if (S.items <= 0){
+          setPhase('TEXT');
+          setDialogue(`You check your pockets. They are full of lint and optimism.<br><span class="muted">No items.</span>`);
+          logEvent(`You tried ITEM. None available.`);
+          beep({freq: 160, dur: 0.08, type:'square', gain: 0.035});
+          queueNextEnemy();
+          return;
+        }
+        S.items -= 1;
+        const heal = Math.round(rand(7,10));
+        S.hp = clamp(S.hp + heal, 0, S.maxHp);
+        setPhase('TEXT');
+        setDialogue(`You eat a <b>Quiet Candy</b>. It tastes like snow behind glass.<br><span class="muted">HP +${heal}.</span>`);
+        logEvent(`You used ITEM. HP +${heal}.`);
+        beep({freq: 261.63, dur: 0.06, type:'square', gain: 0.04});
+        beep({freq: 329.63, dur: 0.06, type:'square', gain: 0.035});
+        beep({freq: 392, dur: 0.08, type:'square', gain: 0.03});
+        queueNextEnemy();
+      }
+
+      function doMercy(){
+        if (S.phase !== 'PLAYER') return;
+        ensureAudio();
+        if (canSpare()){
+          setPhase('WON');
+          setDialogue(`You offer mercy. The Curator exhales — a long, paper‑dry wind.<br><b>SPARED.</b><br><span class="muted">Press R to play again.</span>`);
+          logEvent(`You spared The Curator. Encounter resolved.`);
+          beep({freq: 523.25, dur: 0.08, type:'square', gain: 0.04});
+          beep({freq: 659.25, dur: 0.08, type:'square', gain: 0.04});
+          beep({freq: 783.99, dur: 0.10, type:'square', gain: 0.04});
+          return;
+        }
+        setPhase('TEXT');
+        setDialogue(`You reach for mercy. The Curator flinches.<br><span class="muted">They’re not ready.</span>`);
+        logEvent(`You attempted MERCY. Not ready.`);
+        beep({freq: 200, dur: 0.07, type:'square', gain: 0.03});
+        queueNextEnemy();
+      }
+
+      function queueNextEnemy(){
+        S.queue.push(() => startEnemyTurn());
+        S.awaitingConfirm = true;
+      }
+
+      function next(){
+        ensureAudio();
+        if (S.phase === 'WON' || S.phase === 'LOST'){
+          beep({freq: 240, dur: 0.06, type:'square', gain: 0.03});
+          return;
+        }
+        if (S.awaitingConfirm){
+          S.awaitingConfirm = false;
+          // If queued, run the next step
+          const step = S.queue.shift();
+          if (step) step();
+          else {
+            // If we were in TEXT and no queue, return to player
+            if (S.phase === 'TEXT') setPhase('PLAYER');
+          }
+          beep({freq: 440, dur: 0.045, type:'square', gain: 0.025});
+        } else {
+          // If not awaiting, allow skipping small pauses
+          beep({freq: 330, dur: 0.035, type:'square', gain: 0.02});
+        }
+      }
+
+      // Input
+      const keys = new Set();
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (['arrowup','arrowdown','arrowleft','arrowright',' ','enter','shift','w','a','s','d','r'].includes(k)) e.preventDefault();
+
+        if (k === 'r'){
+          reset();
+          return;
+        }
+        if (k === 'enter'){
+          next();
+          return;
+        }
+        if (k === ' '){
+          // quick act on space (optional)
+          if (S.phase === 'PLAYER') doAct();
+          return;
+        }
+        keys.add(k);
+        ensureAudio();
+      }, { passive:false });
+
+      window.addEventListener('keyup', (e) => {
+        keys.delete(e.key.toLowerCase());
+      });
+
+      // UI events
+      [btnFight, btnAct, btnItem, btnMercy, btnNext, btnReset, helpLink].forEach(el => {
+        el.addEventListener('pointerdown', () => ensureAudio());
+      });
+
+      btnFight.addEventListener('click', doFight);
+      btnAct.addEventListener('click', doAct);
+      btnItem.addEventListener('click', doItem);
+      btnMercy.addEventListener('click', doMercy);
+      btnNext.addEventListener('click', next);
+      btnReset.addEventListener('click', () => reset());
+      helpLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        ensureAudio();
+        setPhase('TEXT');
+        setDialogue(`This is a tiny, original, Undertale‑inspired battle toy: a dodge arena + choice menu.<br>
+        <span class="muted">Goal: raise Calm (ACT) until MERCY works — or FIGHT if you insist.</span>`);
+        logEvent(`Opened help.`);
+        S.awaitingConfirm = true;
+      });
+
+      intensitySlider.addEventListener('input', () => {
+        S.intensity = parseFloat(intensitySlider.value);
+      });
+      volumeSlider.addEventListener('input', () => {
+        ensureAudio();
+        if (master) master.gain.value = parseFloat(volumeSlider.value);
+      });
+
+      // Reset
+      function reset(){
+        S.phase = 'PLAYER';
+        S.turn = 1;
+        S.hp = 20;
+        S.maxHp = 20;
+        S.hits = 0;
+        S.calm = 0;
+        S.items = 0;
+        S.bullets.length = 0;
+        S.sparks.length = 0;
+        S.enemyTimer = 0;
+        S.enemyDuration = 5200;
+        S.pattern = 0;
+        S.invuln = 0;
+        S.queue.length = 0;
+        S.awaitingConfirm = false;
+        S.shake = 0;
+        S.intensity = parseFloat(intensitySlider.value);
+
+        const ul = $('#logList');
+        ul.innerHTML = '';
+        logEvent('Run started.');
+        setPhase('PLAYER');
+        setDialogue(`You step closer. The air tastes like paper and thunder.<br><span class="muted">Choose an action.</span>`);
+        updateUI();
+        centerHeart();
+        ensureAudio();
+        beep({freq: 392, dur: 0.06, type:'square', gain: 0.03});
+        beep({freq: 523.25, dur: 0.07, type:'square', gain: 0.03});
+      }
+
+      function centerHeart(){
+        const r = arenaRect();
+        S.heart.x = r.x + r.w/2;
+        S.heart.y = r.y + r.h*0.62;
+      }
+
+      // Combat: collisions, damage
+      function damage(amount){
+        if (S.invuln > 0 || S.phase !== 'ENEMY') return;
+        S.hp = clamp(S.hp - amount, 0, S.maxHp);
+        S.hits += 1;
+        S.invuln = 0.65; // seconds
+        S.shake = 10;
+        spawnSpark(S.heart.x, S.heart.y, 'rgba(255,53,93,.95)');
+        beep({freq: 160, dur: 0.06, type:'square', gain: 0.05});
+        beep({freq: 120, dur: 0.07, type:'square', gain: 0.04});
+        if (S.hp <= 0){
+          setPhase('LOST');
+          setDialogue(`Your SOUL fractures into silence.<br><b>GAME OVER.</b><br><span class="muted">Press R to try again.</span>`);
+          logEvent('You fell.');
+        }
+      }
+
+      // Enemy patterns
+      function pattern_logic(dt){
+        const r = arenaRect();
+        const t = S.enemyTimer;
+
+        // Spawn cadence depends on intensity
+        const k = S.intensity;
+
+        if (S.pattern === 0){
+          // "Rain" — falling needles
+          if (Math.floor(t*10*k) !== Math.floor((t-dt)*10*k)){
+            const x = rand(r.x+10, r.x+r.w-10);
+            spawnBullet({ kind:'needle', x, y: r.y - 20, vx: rand(-10,10), vy: rand(180, 260)*k, w: 10, h: 26, rot: rand(-0.2,0.2), dmg: 2 });
+          }
+        } else if (S.pattern === 1){
+          // "Orbit" — rotating ring of dots
+          if (Math.floor(t*2.2*k) !== Math.floor((t-dt)*2.2*k)){
+            const cx = r.x + r.w/2;
+            const cy = r.y + r.h/2;
+            const count = 10;
+            const base = t*1.7*k;
+            for (let i=0;i<count;i++){
+              const ang = base + i*(Math.PI*2/count);
+              const rad = Math.min(r.w, r.h)*0.42;
+              const x = cx + Math.cos(ang)*rad;
+              const y = cy + Math.sin(ang)*rad;
+              // shoot inward
+              const dx = (cx - x), dy = (cy - y);
+              const m = Math.hypot(dx,dy) || 1;
+              spawnBullet({ kind:'dot', x, y, vx: (dx/m)*rand(120,165)*k, vy: (dy/m)*rand(120,165)*k, rad: 6, dmg: 2 });
+            }
+          }
+        } else {
+          // "Walls" — side bars closing then opening
+          if (Math.floor(t*1.2*k) !== Math.floor((t-dt)*1.2*k)){
+            const side = Math.random() < 0.5 ? 'L' : 'R';
+            const gapY = rand(r.y + r.h*0.22, r.y + r.h*0.78);
+            const gapH = rand(90, 130);
+            const thick = 16;
+            const speed = rand(210, 260)*k;
+
+            // create 2 rectangles leaving a gap
+            const x = (side === 'L') ? (r.x - thick - 10) : (r.x + r.w + 10);
+            const vx = (side === 'L') ? speed : -speed;
+
+            // top segment
+            spawnBullet({ kind:'bar', x, y: r.y - 8, vx, vy: 0, w: thick, h: (gapY - r.y) - gapH/2, dmg: 3 });
+            // bottom segment
+            spawnBullet({ kind:'bar', x, y: gapY + gapH/2, vx, vy: 0, w: thick, h: (r.y + r.h - (gapY + gapH/2)) + 8, dmg: 3 });
+          }
+        }
+
+        // End turn
+        if (S.enemyTimer >= S.enemyDuration){
+          endEnemyTurn();
+        }
+      }
+
+      // Update entities
+      function update(dt){
+        S.t += dt;
+        S.intensity = parseFloat(intensitySlider.value);
+
+        // Heart movement only during enemy phase; allow practice anytime
+        const moveAllowed = (S.phase === 'ENEMY') || (S.phase === 'PLAYER') || (S.phase === 'TEXT');
+        if (moveAllowed && S.phase !== 'WON' && S.phase !== 'LOST'){
+          const r = arenaRect();
+          const focus = keys.has('shift');
+          const sp = S.heart.speed * (focus ? 0.52 : 1) * (S.phase === 'ENEMY' ? 1 : 0.85);
+          let ax = 0, ay = 0;
+          if (keys.has('arrowleft') || keys.has('a')) ax -= 1;
+          if (keys.has('arrowright') || keys.has('d')) ax += 1;
+          if (keys.has('arrowup') || keys.has('w')) ay -= 1;
+          if (keys.has('arrowdown') || keys.has('s')) ay += 1;
+          const mag = Math.hypot(ax,ay) || 1;
+          ax /= mag; ay /= mag;
+
+          S.heart.x += ax * sp * dt;
+          S.heart.y += ay * sp * dt;
+
+          // Clamp inside arena
+          S.heart.x = clamp(S.heart.x, r.x + S.heart.r, r.x + r.w - S.heart.r);
+          S.heart.y = clamp(S.heart.y, r.y + S.heart.r, r.y + r.h - S.heart.r);
+        }
+
+        if (S.invuln > 0) S.invuln = Math.max(0, S.invuln - dt);
+        S.shake = Math.max(0, S.shake - dt*26);
+
+        // Enemy phase spawns
+        if (S.phase === 'ENEMY' && S.hp > 0){
+          S.enemyTimer += dt*1000;
+          pattern_logic(dt);
+        }
+
+        // Bullets
+        const r = arenaRect();
+        for (let i=S.bullets.length-1;i>=0;i--){
+          const b = S.bullets[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+
+          // Cull offscreen with margin
+          if (b.x < r.x - 120 || b.x > r.x + r.w + 120 || b.y < r.y - 140 || b.y > r.y + r.h + 140){
+            S.bullets.splice(i,1);
+            continue;
+          }
+
+          // Collisions (during enemy turn only)
+          if (S.phase === 'ENEMY' && S.hp > 0){
+            if (b.kind === 'dot'){
+              const dx = b.x - S.heart.x;
+              const dy = b.y - S.heart.y;
+              if (Math.hypot(dx,dy) < (b.rad + S.heart.r - 2)){
+                damage(b.dmg);
+              }
+            } else {
+              // rect
+              const bx = b.x, by = b.y, bw = b.w, bh = b.h;
+              const hx = S.heart.x, hy = S.heart.y, hr = S.heart.r - 2;
+              const cx = clamp(hx, bx, bx + bw);
+              const cy = clamp(hy, by, by + bh);
+              const dx = hx - cx, dy = hy - cy;
+              if (dx*dx + dy*dy <= hr*hr){
+                damage(b.dmg);
+              }
+            }
+          }
+        }
+
+        // Sparks
+        for (let i=S.sparks.length-1;i>=0;i--){
+          const p = S.sparks[i];
+          p.t += dt;
+          p.vy += 540*dt;
+          p.x += p.vx*dt;
+          p.y += p.vy*dt;
+          if (p.t >= p.life) S.sparks.splice(i,1);
+        }
+
+        // If in TEXT and queued enemy, keep in TEXT until confirm
+        updateUI();
+      }
+
+      // Render
+      function draw(){
+        const w = canvas.getBoundingClientRect().width;
+        const h = canvas.getBoundingClientRect().height;
+
+        ctx.clearRect(0,0,w,h);
+
+        // Shake
+        let sx = 0, sy = 0;
+        if (S.shake > 0){
+          sx = (Math.random()*2-1) * S.shake * 0.35;
+          sy = (Math.random()*2-1) * S.shake * 0.35;
+        }
+        ctx.save();
+        ctx.translate(sx, sy);
+
+        const r = arenaRect();
+
+        // Arena inner border (pixel-ish)
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,.22)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = 'rgba(0,0,0,.6)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(r.x+2, r.y+2, r.w-4, r.h-4);
+        ctx.restore();
+
+        // Decorative corners
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,.08)';
+        const c = 10;
+        const corners = [
+          [r.x, r.y], [r.x+r.w-c, r.y],
+          [r.x, r.y+r.h-c], [r.x+r.w-c, r.y+r.h-c]
+        ];
+        for (const [x,y] of corners) ctx.fillRect(x,y,c,c);
+        ctx.restore();
+
+        // Bullets
+        for (const b of S.bullets){
+          if (b.kind === 'dot'){
+            ctx.beginPath();
+            ctx.fillStyle = 'rgba(255,255,255,.92)';
+            ctx.shadowColor = 'rgba(64,201,255,.25)';
+            ctx.shadowBlur = 12;
+            ctx.arc(b.x, b.y, b.rad, 0, Math.PI*2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          } else if (b.kind === 'needle'){
+            ctx.save();
+            ctx.translate(b.x, b.y);
+            ctx.rotate(b.rot || 0);
+            ctx.fillStyle = 'rgba(255,255,255,.90)';
+            ctx.strokeStyle = 'rgba(0,0,0,.45)';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = 'rgba(255,211,74,.20)';
+            ctx.shadowBlur = 10;
+            ctx.fillRect(-b.w/2, -b.h/2, b.w, b.h);
+            ctx.strokeRect(-b.w/2, -b.h/2, b.w, b.h);
+            ctx.restore();
+          } else { // bar
+            ctx.save();
+            ctx.fillStyle = 'rgba(255,255,255,.86)';
+            ctx.strokeStyle = 'rgba(0,0,0,.55)';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = 'rgba(168,139,255,.22)';
+            ctx.shadowBlur = 10;
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+            ctx.strokeRect(b.x, b.y, b.w, b.h);
+            ctx.restore();
+          }
+        }
+
+        // Heart (SOUL)
+        const blink = (S.invuln > 0) ? (Math.sin(S.t*28) > 0 ? 0.55 : 1) : 1;
+        drawHeart(S.heart.x, S.heart.y, S.heart.r, blink);
+
+        // Sparks
+        for (const p of S.sparks){
+          const a = 1 - (p.t / p.life);
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.fillStyle = p.col;
+          ctx.fillRect(p.x, p.y, 3, 3);
+          ctx.restore();
+        }
+
+        // Phase overlay hint
+        ctx.save();
+        ctx.globalAlpha = 0.9;
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillStyle = 'rgba(255,255,255,.72)';
+        const label = S.phase === 'ENEMY' ? 'DODGE' : (S.phase === 'PLAYER' ? 'CHOOSE' : (S.phase === 'TEXT' ? 'READ' : (S.phase === 'WON' ? 'SPARED' : '...')));
+        ctx.fillText(label, r.x + 14, r.y + 26);
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function drawHeart(x,y,r,alpha=1){
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(x, y);
+        // Pixel-ish heart via path
+        const s = r / 12;
+        const px = [
+          "00111100",
+          "01111110",
+          "11111111",
+          "11111111",
+          "11111111",
+          "01111110",
+          "00111100",
+          "00011000",
+          "00000000"
+        ];
+        ctx.imageSmoothingEnabled = false;
+
+        // Glow
+        ctx.shadowColor = 'rgba(255,53,93,.35)';
+        ctx.shadowBlur = 20;
+
+        for (let j=0;j<px.length;j++){
+          for (let i=0;i<px[j].length;i++){
+            if (px[j][i] === "1"){
+              const xx = (i - px[j].length/2) * (s*3);
+              const yy = (j - px.length/2) * (s*3);
+              ctx.fillStyle = 'rgba(255,53,93,.95)';
+              ctx.fillRect(xx, yy, s*3, s*3);
+              // crisp outline
+              ctx.strokeStyle = 'rgba(0,0,0,.55)';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(xx, yy, s*3, s*3);
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      // Main loop
+      function loop(now){
+        const dt = Math.min(0.033, (now - S.lastTime) / 1000);
+        S.lastTime = now;
+
+        update(dt);
+        draw();
+
+        requestAnimationFrame(loop);
+      }
+
+      // Autostart
+      function boot(){
+        fitCanvas();
+        centerHeart();
+        setPhase('PLAYER');
+        logEvent('Run started.');
+        updateUI();
+        requestAnimationFrame(loop);
+      }
+
+      // Start enemy turn after first confirm if user wants a quick taste:
+      // Keep it Undertale-ish: you choose first.
+      boot();
+
+      // If user clicks arena, resume audio
+      canvas.addEventListener('pointerdown', () => ensureAudio());
+
+      // If user is idle in PLAYER too long, tease enemy
+      let idle = 0;
+      setInterval(() => {
+        if (S.phase === 'PLAYER' && S.hp > 0){
+          idle += 1;
+          if (idle === 12){
+            setDialogue(`The Curator waits. Patiently. Too patiently.<br><span class="muted">Choose an action.</span>`);
+            S.awaitingConfirm = false;
+          }
+        } else {
+          idle = 0;
+        }
+      }, 500);
+
+      // Make sure "Next" works like Enter
+      document.addEventListener('pointerdown', () => ensureAudio(), { passive:true });
+
+      // If user wins/loses, stop enemy patterns
+      // (logic already checks phase)
+
+      // Start with a subtle prompt in log
+      logEvent('Tip: ACT raises Calm. MERCY works at 90%.');
+    })();
+  </script>
+</body>
+</html>
